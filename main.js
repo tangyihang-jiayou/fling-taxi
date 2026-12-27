@@ -49,7 +49,7 @@
        Taxi.update(g,dt,sound);
        if(g.mode==='charge')SFX.engine(g.p);
        if(g.mode!==last){
-         if(g.mode==='land')announce(g.result.line+'。车费'+g.result.gain+'元');
+         if(g.mode==='land')announce(g.result.line+' 车费'+g.result.gain+'元');
          if(g.mode==='ready')announce(g.s.name+'。'+g.s.line);
          if(g.mode==='end')settle(g)
        }
@@ -202,26 +202,30 @@
  }
  async function boot(){
     const first=W/H<1.08?'vertical':'cover';
-    const ready=await Promise.all([load(first),load('logo'),document.fonts.load('900 20px Heavy').catch(()=>{}),document.fonts.load('900 24px Racer').catch(()=>{})]);
-    if(ready.slice(0,2).includes(false)){
-       document.querySelector('#boot span').textContent='加载遇到堵车，点此重试';
-       document.addEventListener('click',()=>location.reload(),{once:true});return
-    }
-    const preload=Promise.all(['cab','heads','morning',first==='cover'?'vertical':'cover','sunset','midnight'].map(async name=>{
-       if(await load(name))return true;
-       return load(name)
-    }));
-    preload.then(results=>{
-      if(results.includes(false)){
-        running=false;
-        document.querySelector('#boot').hidden=false;
-        document.querySelector('#boot span').textContent='网络堵车，点此重试';
-        document.addEventListener('click',()=>location.reload(),{once:true});return
-      }
+    const art=name=>load(name).then(ok=>ok||load(name));
+    const essential=Promise.all(['cab','heads','morning'].map(art));
+    const fonts=['Heavy','Racer'].map(name=>document.fonts.load('900 24px '+name).catch(()=>{}));
+    const ready=await Promise.all([art(first),art('logo'),...fonts]);
+    const failure=()=>{
+       running=false;
+       document.querySelector('#boot').hidden=false;
+       document.querySelector('#boot span').textContent='网络堵车，点此重试';
+       document.addEventListener('click',()=>location.reload(),{once:true})
+    };
+    if(ready.slice(0,2).includes(false)){failure();return}
+    essential.then(results=>{
+      if(results.includes(false)){failure();return}
       artLoaded=true;
       if(state.pending){const {demo}=state.pending;state.pending=null;begin(demo)}
     });
-    document.querySelector('#boot').hidden=true;running=true;draw();prev=performance.now();requestAnimationFrame(tick)
+    document.querySelector('#boot').hidden=true;running=true;draw();prev=performance.now();requestAnimationFrame(tick);
+    for(const name of ['sunset','midnight',first==='cover'?'vertical':'cover']){
+       const alt=name==='cover'||name==='vertical'?first:'morning';
+       images[name]=images[alt];
+       const img=new Image();
+       img.onload=()=>images[name]=img;
+       img.src='assets/'+name+'.webp'
+    }
  }
  boot()
 })();
